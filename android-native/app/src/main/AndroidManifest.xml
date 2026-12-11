@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Networking -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Notifications (PDF §8) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- User-initiated updates open Google Play or the official website.
+         The release does not request package-install permissions. -->
+
+    <!-- Media capture (PDF §5) -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Chat attachments use Android system content/document pickers, which
+         grant scoped URI access. Broad photos/videos/audio library permissions
+         are neither required nor justified for this messaging workflow. -->
+
+    <!-- Location sharing (PDF §5) -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
+    <!-- Contacts: find friends already on GaGa (reference screenshot 173528) -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+
+    <!-- Calling (PDF §8) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- ActiveCallService uses microphone|camera, not the phoneCall FGS type. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL"
+        tools:node="remove" />
+    <!-- Screen sharing during calls (MediaProjection capture). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
+
+    <!-- Full-screen incoming calls + audio routing (PDF 8) -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Keeps incoming calls ringing while the app is idle/Doze (PDF §8). -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.REORDER_TASKS" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.wifi.direct" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <application
+        android:name=".GagaApplication"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.GaGaChat"
+        android:enableOnBackInvokedCallback="true"
+        tools:targetApi="34">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden|uiMode|density|fontScale"
+            android:theme="@style/Theme.GaGaChat.Splash">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Deep links (PDF §8): gagachat://chat/<id>, https://<web-host>/chat/<id> -->
+            <!-- Custom-scheme links are NOT web App Links: android:autoVerify only
+                 applies to http/https. Keeping it here raised lint error
+                 AppLinkUrlError. The https filter below keeps autoVerify. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="gagachat" />
+                <data android:host="chat" />
+                <data android:host="call" />
+                <data android:host="profile" />
+            </intent-filter>
+            <!-- The Firebase Hosting default domain is the single canonical
+                 origin. The former custom domain has been removed everywhere,
+                 so only one host is declared: the filter must serve
+                 /.well-known/assetlinks.json with the production certificate,
+                 and declaring a host that does not resolve would make Android
+                 fail verification for the whole filter. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="oumaga-chat-app.web.app" />
+            </intent-filter>
+        </activity>
+
+        <!-- Screen sharing: LiveKit runs the MediaProjection capture in a
+             foreground service. Declared explicitly so the FGS type is right. -->
+        <service
+            android:name="io.livekit.android.room.track.screencapture.ScreenCaptureService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+
+        <!-- FCM push routing (PDF §8) -->
+        <!-- The app owns its own FirebaseMessagingService: ZEGOCLOUD's Call Kit
+             used to ship one and forward ordinary pushes to us, so removing ZEGO
+             meant taking the FCM entry point back. Call invites are data-only
+             messages sent by the `livekit-token` Edge Function. -->
+        <service
+            android:name=".push.GagaFirebaseMessagingService"
+            android:exported="false"
+            android:directBootAware="true">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!-- Inline reply / mark-read actions on message notifications. -->
+        <receiver
+            android:name=".push.NotificationReplyReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="app.gagachat.push.ACTION_REPLY" />
+                <action android:name="app.gagachat.push.ACTION_MARK_READ" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Default notification channel metadata -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="@string/default_notification_channel_id" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
+
+        <!-- WorkManager default initializer is disabled; Hilt provides config -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+            <!-- Installs the crash reporter before any other ContentProvider
+                 (including Firebase's own initializers) runs. -->
+            <meta-data
+                android:name="app.gagachat.diagnostics.CrashReportingInitializer"
+                android:value="androidx.startup" />
+        </provider>
+
+        <!-- F11/F12: exposes cached camera captures and downloaded documents to
+             external viewer/camera apps through a content:// URI, so no broad
+             storage permission is ever required. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+</manifest>
